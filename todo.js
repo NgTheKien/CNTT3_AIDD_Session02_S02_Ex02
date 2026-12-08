@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const DATA_FILE = path.join(__dirname, 'todos.json');
-const USAGE = 'Cách dùng: node todo.js add "<tên việc>" [--due YYYY-MM-DD] | list | done <số> | rename <số> "<tên mới>"';
+const USAGE = 'Cách dùng: node todo.js add "<tên việc>" [--due YYYY-MM-DD] | list | done <số> | rename <số> "<tên mới>" | delete <số>';
 
 class UserError extends Error {}
 
@@ -110,6 +110,17 @@ const commands = {
     task.title = title;
     save(data);
     return `Đã đổi tên #${task.id}: ${task.title}`;
+  },
+  delete(args) {
+    const id = parseId(args[0]);
+    const data = load();
+    const index = data.tasks.findIndex(t => t.id === id);
+    if (index === -1) {
+      throw new UserError(`Không có việc #${id}`);
+    }
+    const [task] = data.tasks.splice(index, 1);
+    save(data);
+    return `Đã xóa #${task.id}: ${task.title}`;
   },
 };
 
