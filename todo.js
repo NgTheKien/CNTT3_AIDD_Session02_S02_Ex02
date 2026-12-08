@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const DATA_FILE = path.join(__dirname, 'todos.json');
-const USAGE = 'Cách dùng: node todo.js add "<tên việc>" | list | done <số> | rename <số> "<tên mới>"';
+const USAGE = 'Cách dùng: node todo.js add "<tên việc>" [--due YYYY-MM-DD] | list | done <số> | rename <số> "<tên mới>"';
 
 class UserError extends Error {}
 
@@ -32,6 +32,36 @@ function parseId(text) {
   return Number(text);
 }
 
+// Kiểm hạn bằng chuỗi, không qua Date, nên không lệch theo múi giờ của máy.
+function checkDue(text) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text || '');
+  if (match) {
+    const year = Number(match[1]);
+    const month = Number(match[2]);
+    const day = Number(match[3]);
+    const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+    const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    if (month >= 1 && month <= 12 && day >= 1 && day <= days[month - 1]) {
+      return text;
+    }
+  }
+  throw new UserError(`Hạn không hợp lệ: ${text === undefined ? '(thiếu)' : text}. Cần dạng YYYY-MM-DD.`);
+}
+
+function parseAddArgs(args) {
+  const words = [];
+  let due = null;
+  for (let i = 0; i < args.length; i += 1) {
+    if (args[i] === '--due') {
+      due = checkDue(args[i + 1]);
+      i += 1;
+    } else {
+      words.push(args[i]);
+    }
+  }
+  return { title: cleanTitle(words.join(' ')), due };
+}
+
 function findTask(data, id) {
   const task = data.tasks.find(t => t.id === id);
   if (!task) {
@@ -41,14 +71,18 @@ function findTask(data, id) {
 }
 
 function formatLine(t) {
-  return `#${t.id} [${t.done ? 'x' : ' '}] ${t.title}`;
+  const line = `#${t.id} [${t.done ? 'x' : ' '}] ${t.title}`;
+  return t.due ? `${line} (hạn ${t.due})` : line;
 }
 
 const commands = {
   add(args) {
-    const title = cleanTitle(args.join(' '));
+    const { title, due } = parseAddArgs(args);
     const data = load();
     const task = { id: data.nextId, title, done: false };
+    if (due) {
+      task.due = due;
+    }
     data.nextId += 1;
     data.tasks.push(task);
     save(data);
