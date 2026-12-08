@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const DATA_FILE = path.join(__dirname, 'todos.json');
-const USAGE = 'Cách dùng: node todo.js add "<tên việc>" | list | done <số>';
+const USAGE = 'Cách dùng: node todo.js add "<tên việc>" | list | done <số> | rename <số> "<tên mới>"';
 
 class UserError extends Error {}
 
@@ -67,6 +67,15 @@ const commands = {
     task.done = true;
     save(data);
     return `Đã xong #${task.id}: ${task.title}`;
+  },
+  rename(args) {
+    const id = parseId(args[0]);
+    const title = cleanTitle(args.slice(1).join(' '));
+    const data = load();
+    const task = findTask(data, id);
+    task.title = title;
+    save(data);
+    return `Đã đổi tên #${task.id}: ${task.title}`;
   },
 };
 
